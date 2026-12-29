@@ -136,7 +136,7 @@ def test_case_is_ignored_and_numpy_types_are_taken(slide_f, channel):
 
 
 def _assert_refused(f, match, names=None, **kwargs):
-    """names: must all be in the message."""
+    """names: must all be in the message, which is returned."""
     with pytest.raises(ValueError, match=match) as error:
         SingleChannelReader(f, **kwargs)
     message = str(error.value)
@@ -145,6 +145,7 @@ def _assert_refused(f, match, names=None, **kwargs):
         assert repr(kwargs["channel"]) in message
     if names is not None:
         assert all(f"{i}: {name!r}" in message for i, name in enumerate(names))
+    return message
 
 
 @pytest.mark.parametrize("channel", ["DAPPI", "DAP", "CD", "DAPI ", " DAPI", "PanCK DAPI", "2", " "], ids=repr)
@@ -262,19 +263,26 @@ def test_channel_in_another_file(tmp_path):
                           synthetic.ome_xml(SHAPE_RC, NAMES, planes=planes, uuid=OTHER), N_LEVELS)
     assert np.array_equal(slide_io.BioFormatsSlideReader(f).slide2image(0)[..., DAPI], other_planes[DAPI])
     for channel in ("DAPI", "CD3"):  # the file is refused, also for a channel that it holds
-        _assert_refused(f, f"page in another file.*{OTHER}.*other.ome.tif", NAMES, channel=channel)
+        _assert_refused(f, f"{OTHER} .*other.ome.tif.* is not the UUID of this file, {OWN}, .*may be in another file", NAMES,
+                        channel=channel)
 
 
-@pytest.mark.parametrize(("own", "given"), [
-    (OWN, [None, None, OTHER, None]),
-    (OWN, [OTHER] * 4),
-    (None, [OTHER] * 4),
-    (None, [OWN, OWN, OTHER, OWN]),
-], ids=["one channel", "all channels", "all channels, file without a UUID", "two files, file without a UUID"])
-def test_uuid_that_is_not_the_one_of_the_file(tmp_path, own, given):
+@pytest.mark.parametrize("given", [[None, None, OTHER, None], [OTHER] * 4], ids=["one channel", "all channels"])
+def test_uuid_that_is_not_the_one_of_the_file(tmp_path, given):
     files = [None if u is None else (u, "slide.ome.tif") for u in given]  # the name alone does not make it the same file
-    _assert_refused(_write(tmp_path, planes=synthetic.tiff_data(range(4), files), uuid=own), "page in another file", NAMES,
+    _assert_refused(_write(tmp_path, planes=synthetic.tiff_data(range(4), files), uuid=OWN),
+                    f"{OTHER} .*slide.ome.tif.* is not the UUID of this file, {OWN}, .*may be in another file", NAMES,
                     channel="DAPI")
+
+
+@pytest.mark.parametrize("given", [[OWN] * 4, [OWN, OWN, OTHER, OWN]], ids=["one file", "two files"])
+def test_uuid_in_a_file_that_states_none(tmp_path, given):
+    """The entries name the file that is read, but without its UUID that can't be checked."""
+    f = _write(tmp_path, planes=synthetic.tiff_data(range(4), [(u, "slide.ome.tif") for u in given]))
+    message = _assert_refused(f, f"{OWN} .*slide.ome.tif.* states no UUID of its own, so it cannot be told whether the page "
+                                 "is in this file", NAMES, channel="DAPI")
+    assert "another file" not in message
+    assert "None" not in message
 
 
 @pytest.mark.parametrize("own", [OWN, OWN.replace("ab", "AB")], ids=["same", "upper case"])

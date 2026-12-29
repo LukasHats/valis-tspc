@@ -37,7 +37,9 @@ class SingleChannelReader(slide_io.VipsSlideReader):
     `TiffData` elements of the OME-XML. If there are none, the OME-XML does not say which page
     holds which channel, and the pages are taken to be in channel order. Other files are refused,
     also if a `TiffData` element has a UUID that is not the one of the file, given in the `OME`
-    element: that page is in another file, or the file does not say which UUID it has.
+    element: that page may be in another file. If a `TiffData` element has a UUID but the file
+    states none of its own, it cannot be told whether the page is in this file, and the file is
+    refused too.
 
     A registrar that used this reader
 
@@ -142,8 +144,12 @@ class SingleChannelReader(slide_io.VipsSlideReader):
         for block in pixels.tiff_data_blocks:
             # Compare UUIDs, not file names, because the names in the OME-XML are out of date once a file is renamed
             if block.uuid is not None and (ome_obj.uuid is None or block.uuid.value.lower() != ome_obj.uuid.lower()):
-                raise self._error(f"the OME-XML gives a page in another file: {block.uuid.value} ({block.uuid.file_name}). "
-                                  f"The UUID of this file is {ome_obj.uuid}", channel_names)
+                raise self._error(f"a `TiffData` entry of the OME-XML has the UUID {block.uuid.value} (file name in the entry: "
+                                  f"{block.uuid.file_name}), but the file states no UUID of its own, so it cannot be told "
+                                  f"whether the page is in this file" if ome_obj.uuid is None else
+                                  f"the UUID in a `TiffData` entry of the OME-XML, {block.uuid.value} (file name in the entry: "
+                                  f"{block.uuid.file_name}), is not the UUID of this file, {ome_obj.uuid}, so the page may be "
+                                  f"in another file", channel_names)
 
             n_planes = block.plane_count
             if n_planes is None:
