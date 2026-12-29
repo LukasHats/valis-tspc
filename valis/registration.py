@@ -2495,26 +2495,29 @@ class Valis(object):
     def create_img_reader_dict(self, reader_dict=None, default_reader=None, series=None):
 
         if reader_dict is None:
-            named_reader_dict = {}
+            given_reader_dict = {}
         else:
-            named_reader_dict = {valtils.get_name(f): reader_dict[f] for f in reader_dict.keys()}
+            given_reader_dict = {valtils.get_name(f): reader_dict[f] for f in reader_dict.keys()}
 
+        named_reader_dict = {}
         for i, slide_f in enumerate(self.original_img_list):
             slide_name = valtils.get_name(slide_f)
-            if slide_name not in named_reader_dict:
+            # Don't use anything that belongs to the previous slide
+            slide_reader_cls = None
+            slide_reader = None
+            if slide_name not in given_reader_dict:
                 if default_reader is None:
                     try:
                         slide_reader_cls = slide_io.get_slide_reader(slide_f, series=series)
                     except Exception as e:
-                        traceback_msg = traceback.format_exc()
                         msg = f"Attempting to get reader for {slide_f} created the following error:\n{e}"
-                        valtils.print_warning(msg, rgb=Fore.RED, traceback_msg=traceback_msg)
+                        raise RuntimeError(msg) from e
                 else:
                     slide_reader_cls = default_reader
 
                 slide_reader_kwargs = {"series": series}
             else:
-                slide_reader_info = named_reader_dict[slide_name]
+                slide_reader_info = given_reader_dict[slide_name]
 
                 if isinstance(slide_reader_info, list) or isinstance(slide_reader_info, tuple):
                     if len(slide_reader_info) == 2:
@@ -2523,19 +2526,22 @@ class Valis(object):
                         # Provided reader, but no kwargs
                         slide_reader_cls = slide_reader_info[0]
                         slide_reader_kwargs = {}
-                elif isinstance(slide_reader_info, slide_io.ImageReader):
-                    slide_reader_kwargs = {}
-                    slide_reader = slide_reader_info
-                else:
+                elif isinstance(slide_reader_info, type):
                     # Provided reader, but no kwargs
-                    slide_reader = slide_reader_info
+                    slide_reader_cls = slide_reader_info
                     slide_reader_kwargs = {}
-            try:
-                slide_reader = slide_reader_cls(src_f=slide_f, **slide_reader_kwargs)
-            except Exception as e:
-                traceback_msg = traceback.format_exc()
-                msg = f"Attempting to read {slide_f} created the following error:\n{e}"
-                valtils.print_warning(msg, rgb=Fore.RED, traceback_msg=traceback_msg)
+                else:
+                    # Provided instantiated reader
+                    slide_reader = slide_reader_info
+
+            if slide_reader is None:
+                if slide_reader_cls is None:
+                    raise RuntimeError(f"There is no reader for {slide_f}")
+                try:
+                    slide_reader = slide_reader_cls(src_f=slide_f, **slide_reader_kwargs)
+                except Exception as e:
+                    msg = f"Attempting to read {slide_f} created the following error:\n{e}"
+                    raise RuntimeError(msg) from e
 
             named_reader_dict[slide_name] = slide_reader
 
