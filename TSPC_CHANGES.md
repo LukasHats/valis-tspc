@@ -1,6 +1,8 @@
 # Changes against upstream VALIS
 
-Every change on the branch `fixes` against upstream VALIS 1.2.0 (`MathOnco/valis`, commit `325828c`), oldest first.
+The changes on the branch `fixes` against upstream VALIS 1.2.0 (`MathOnco/valis`, commit `325828c`): all borrowed
+commits, and our own commits that change VALIS code or its version, oldest first. Our commits that only change this file
+or our own tests (`tests/tspc/`) are not listed.
 The list keeps track of our patches when they are rebased onto a new VALIS release.
 
 ## Borrowed from `josenimo/valis`
@@ -33,5 +35,5 @@ A commit cannot contain its own hash, so later commits are named by their subjec
 | Commit | What and why |
 |---|---|
 | `f551919` | Version `1.2.0+tspc.1`: VALIS 1.2.0 plus selected fixes, not the 1.2.1 of `josenimo/valis` |
-| `Read full-size displacement fields once` | `Slide.get_bk_dxdy` and `get_fwd_dxdy` compare rows and columns of the stored field with the full grid; they compared rows only. After `register_micro` in memory (and `register()` without rescaling with `crop_for_rigid_reg=True`) the full-size field was embedded a second time at the mask box offset. Tests: `tests/tspc/test_displacement_fields.py` |
+| `Read full-size displacement fields once` | `Slide.get_bk_dxdy` and `get_fwd_dxdy` compare rows and columns of the stored field with the full grid; they compared rows only. After `register_micro()` in memory, on a non-square grid, the full-size field was embedded a second time at the mask box offset. After `register()`, if the grid is square and the mask box spans its full height, the cropped field was returned without being embedded. Tests: `tests/tspc/test_displacement_fields.py` |
 | `measure_error: convert with the reference's pixel size` | The `*_D` columns are converted to physical units with the reference's resolution; they used the moving slide's, although the distances are in level-0 px of the reference. No change for slides with equal pixel size. The `*_rTRE` columns are unchanged. Tests: `tests/tspc/test_error_units.py` |
