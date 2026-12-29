@@ -1,0 +1,33 @@
+# Changes against upstream VALIS
+
+Every change on the branch `fixes` against upstream VALIS 1.2.0 (`MathOnco/valis`, commit `325828c`), oldest first.
+The list keeps track of our patches when they are rebased onto a new VALIS release.
+
+## Borrowed from `josenimo/valis`
+
+Cherry-picked with `git cherry-pick -x`, authors and messages unchanged. "Fix n" is the number used in that fork.
+
+| Commit | Original | What and why |
+|---|---|---|
+| `cf2ff84` | `79111e0` | Tests only: scaffold in `tests/histo/` with synthetic images. Also set the version to 1.2.1, replaced below |
+| `eac4dc5` | `d350cb3` | Fix 11: per-axis scale through `AffineTransform`; scikit-image 0.26 raises on an array scale in `SimilarityTransform` |
+| `5220b8b` | `c64004e` | Fix 1: large non-rigid registration (used by `register_micro`) warps each slide with its own field; it used the last slide's field for all |
+| `7fe1717` | `f90fed1` | Fix 2: tiled micro-registration without a mask keeps its fields; it raised `UnboundLocalError` |
+| `875dc2e` | `474a635` | Fix 4: an error in a tile is raised at once; it was returned and the run failed later on the missing tile |
+| `24c04f6` | `4274474` | Fix 3: the RGB tile edge test runs only if both tiles are RGB; an H&E tile against a grey tile raised `AxisError` |
+| `46a65d7` | `5bd8294` | Fix 5: `measure_error` drops the reference's zero field if it is on another grid, and raises if that field is not zero; padding it crashed on whole slides |
+| `22b1942` | `c124941` | Tests only: stricter tests of fixes 1 and 2 |
+| `9dbdbb1` | `0172237` | Tests only: the test of fix 4 no longer depends on the number of CPUs |
+| `034bdc4` | `097a1ca` | Docstring and test comment of fix 5: it acts after every non-rigid `register()`, not only after tiled micro-registration |
+| `904c8f5` | `5c3194d` | Fix 6: worker pools use `SLURM_CPUS_PER_TASK` (at least 2); they counted every core of a shared node |
+| `bd37d67` | `d6b14bf` | Fix 9: rigid-only registration finishes; `cleanup` raised `AttributeError` and `register()` returned `None, None, None` |
+| `2e882a1` | `2f74d97` | Fix 10: a read-only install skips saving the Bio-Formats list with a warning; it raised `OSError` |
+| `cd3cdf9` | `414065c` | Fix 7: tensors go to the CPU before `.numpy()`, which raises on a CUDA tensor (upstream PR #239) |
+| `559f89c` | `b1e8efd` | Fix 8: LightGlue inputs are cast to float32; float64 inputs raised a dtype error |
+| `e93bfc0` | `2c8003d` | GPU transfers that PR #239 missed (DeDoDe, brute-force rotation) |
+
+## Our own
+
+| Commit | What and why |
+|---|---|
+| `f551919` | Version `1.2.0+tspc.1`: VALIS 1.2.0 plus selected fixes, not the 1.2.1 of `josenimo/valis` |
