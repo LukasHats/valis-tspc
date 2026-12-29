@@ -2,6 +2,7 @@
 Classes and functions to register a collection of images
 """
 import logging
+import numbers
 logging.basicConfig(level=logging.WARNING)
 
 import torch
@@ -2031,6 +2032,15 @@ class Valis(object):
             `norm_method`, which can't be `None` then. Only used if `denoise_rigid` is `True`.
 
         """
+
+        for arg_name, value in (("max_rigid_canvas_px", max_rigid_canvas_px), ("rigid_denoise_weight", rigid_denoise_weight)):
+            is_number = isinstance(value, numbers.Real) and not isinstance(value, bool)
+            # `not value > 0` instead of `value <= 0`, so that NaN is refused too
+            if value is not None and (not is_number or not value > 0):
+                raise ValueError(f"`{arg_name}` must be None or a positive number, not {value!r}")
+
+        if renormalize_after_denoise and norm_method is None:
+            raise ValueError("`renormalize_after_denoise` normalizes with `norm_method`, which can't be None then")
 
         # Get name, based on src directory
         if name is None:
