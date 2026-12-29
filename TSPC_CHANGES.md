@@ -27,6 +27,8 @@ Cherry-picked with `git cherry-pick -x`, authors and messages unchanged. "Fix n"
 | `cd3cdf9` | `414065c` | Fix 7: tensors go to the CPU before `.numpy()`, which raises on a CUDA tensor (upstream PR #239) |
 | `559f89c` | `b1e8efd` | Fix 8: LightGlue inputs are cast to float32; float64 inputs raised a dtype error |
 | `e93bfc0` | `2c8003d` | GPU transfers that PR #239 missed (DeDoDe, brute-force rotation) |
+| `6721140` | `5a30c83` | Taken after `1.2.0+tspc.3`. The shipped list of file extensions that Bio-Formats can read is the one of Bio-Formats 8.5.0, with six more extensions |
+| `4d28fff` | `bc52abb` | Taken after `1.2.0+tspc.3`. The Java start saves this list only if it differs from the file; it rewrote the file on every start. On a read-only install with an equal list, the warning of `2e882a1` no longer appears. More tests: `tests/tspc/test_bf_formats.py` |
 
 ## Our own
 
