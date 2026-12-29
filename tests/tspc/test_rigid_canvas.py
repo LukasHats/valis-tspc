@@ -15,22 +15,34 @@ class _Warped(Exception):
     """Raised instead of warping, so that no test needs the memory; its argument is the canvas (rows, cols)."""
 
 
-def _rematch(monkeypatch, valis_obj, scale):
-    """rematch() of a 40 x 90 px (rows x cols) moving image whose first fit enlarges it by `scale`."""
+def _rematch(monkeypatch, valis_obj, scale, turn=((1, 0), (0, 1)), harmless_first=False):
+    """rematch() of a 40 x 90 px (rows x cols) image "moving" whose first fit enlarges it by `scale` and turns it with
+    the 2 x 2 matrix `turn` (x, y). harmless_first: after another image, "harmless", whose first fit only shifts it."""
+    names = ["ref", "harmless", "moving"] if harmless_first else ["ref", "moving"]
+    imgs = [serial_rigid.ZImage(np.zeros((40, 90), np.uint8), f"{name}.png", i, name) for i, name in enumerate(names)]
+
     def warp_img(img, out_shape_rc, **kwargs):
-        raise _Warped(tuple(int(n) for n in out_shape_rc))
+        if img is imgs[-1].image:
+            raise _Warped(tuple(int(n) for n in out_shape_rc))
+        return img
 
     monkeypatch.setattr(serial_rigid.warp_tools, "warp_img", warp_img)
-    ref, moving = (serial_rigid.ZImage(np.zeros((40, 90), np.uint8), f"{name}.png", i, name)
-                   for i, name in enumerate(("ref", "moving")))
     xy = np.array([[5.0, 5.0], [80.0, 10.0], [70.0, 35.0], [15.0, 30.0]])
+
+    def matches(xy_in_ref=xy):
+        return SimpleNamespace(matched_kp1_xy=xy_in_ref, matched_kp2_xy=xy)
+
     # + 0.1: otherwise rounding noise of the fit could put the origin just below 0 and add 1 px
-    ref.match_dict[moving] = SimpleNamespace(matched_kp1_xy=xy * scale + 0.1, matched_kp2_xy=xy)
+    if harmless_first:
+        imgs[0].match_dict[imgs[1]] = matches(xy + 0.1)
+    imgs[0].match_dict[imgs[-1]] = matches(xy @ np.transpose(turn) * scale + 0.1)
     # rematch fits and warps for any matcher that has estimate_rotation; it does not call it
-    detector = SimpleNamespace(rgb=False, detect_and_compute=lambda img: (None, None))
-    matcher = SimpleNamespace(feature_detector=detector, match_filter_method="RANSAC", estimate_rotation=None)
+    detector = SimpleNamespace(rgb=False, detect_and_compute=lambda img: (xy, None))
+    matcher = SimpleNamespace(feature_detector=detector, match_filter_method="RANSAC", estimate_rotation=None,
+                              match_images=lambda **kwargs: [matches() for _ in range(4)])
     registrar = object.__new__(serial_rigid.SerialRigidRegistrar)
-    registrar.img_obj_list, registrar.reference_img_idx, registrar.iter_order = [ref, moving], 0, [(1, 0)]
+    registrar.img_obj_list, registrar.reference_img_idx = imgs, 0
+    registrar.iter_order = [(i, 0) for i in range(1, len(imgs))]
     registrar.rematch(matcher, valis_obj=valis_obj)
 
 
@@ -62,6 +74,29 @@ def test_limit_is_on_the_area_and_inclusive(monkeypatch):
     assert warped.value.args == ((40, 90),)
     with pytest.raises(RuntimeError, match="90 x 40 px"):
         _rematch(monkeypatch, _valis(max_rigid_canvas_px=59), scale=0.99)
+
+
+# The image corner (0, 0) goes to (0.1, 0.1), the corner (90, 40) to the point given with each case. In a direction in
+# which the image reaches below 0, the canvas is that part, rounded up, plus 1 px for the 0.1: 8000 + 1 or 18000 + 1.
+# Without the part below 0, only the 1 px would be left there.
+@pytest.mark.parametrize(("turn", "canvas_rc"), [
+    (((0, -1), (1, 0)), (18001, 8001)),   # 90 degrees: (-7999.9, 18000.1)
+    (((-1, 0), (0, -1)), (8001, 18001)),  # 180 degrees: (-17999.9, -7999.9)
+    (((0, 1), (-1, 0)), (18001, 8001)),   # 270 degrees: (8000.1, -17999.9)
+], ids=["90", "180", "270"])
+def test_limit_counts_the_part_below_zero(monkeypatch, turn, canvas_rc):
+    # 12001 ** 2 < 8001 * 18001 < 12002 ** 2
+    rows, cols = canvas_rc
+    with pytest.raises(RuntimeError, match=rf"{cols} x {rows} px.*max_rigid_canvas_px.*12001 x 12001 px"):
+        _rematch(monkeypatch, _valis(max_rigid_canvas_px=12001), scale=200, turn=turn)
+    with pytest.raises(_Warped) as warped:
+        _rematch(monkeypatch, _valis(max_rigid_canvas_px=12002), scale=200, turn=turn)
+    assert warped.value.args == (canvas_rc,)
+
+
+def test_every_moving_slide_is_checked(monkeypatch):
+    with pytest.raises(RuntimeError, match=r"warps moving onto a canvas of 18001 x 8001 px"):
+        _rematch(monkeypatch, _valis(max_rigid_canvas_px=4096), scale=200, harmless_first=True)
 
 
 @pytest.fixture(scope="module")
