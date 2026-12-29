@@ -1762,6 +1762,8 @@ class Valis(object):
     """
     # Registrars pickled before a parameter existed get its default from here
     max_rigid_canvas_px = None
+    rigid_denoise_weight = None
+    renormalize_after_denoise = False
 
     @valtils.deprecated_args(max_non_rigid_registartion_dim_px="max_non_rigid_registration_dim_px", img_type="image_type")
     def __init__(self, src_dir, dst_dir, series=None, name=None, image_type=None,
@@ -1794,7 +1796,9 @@ class Valis(object):
                  micro_rigid_registrar_cls=None,
                  micro_rigid_registrar_params={},
                  qt_emitter=None,
-                 max_rigid_canvas_px=None):
+                 max_rigid_canvas_px=None,
+                 rigid_denoise_weight=None,
+                 renormalize_after_denoise=False):
 
         """
         src_dir: str
@@ -2017,6 +2021,15 @@ class Valis(object):
             make this image too large for the memory. The registration fails if height x width
             is more than `max_rigid_canvas_px` squared. If `None`, there is no limit.
 
+        rigid_denoise_weight : float, optional
+            Weight of the total variation denoising before rigid registration. Larger
+            values remove more detail. If `None`, it is estimated from the noise in each
+            image. Only used if `denoise_rigid` is `True`.
+
+        renormalize_after_denoise : bool, optional
+            Whether or not to normalize the denoised images together again, with
+            `norm_method`, which can't be `None` then. Only used if `denoise_rigid` is `True`.
+
         """
 
         # Get name, based on src directory
@@ -2116,6 +2129,8 @@ class Valis(object):
         self.micro_rigid_registrar_params = micro_rigid_registrar_params
         self.denoise_rigid = denoise_rigid
         self.max_rigid_canvas_px = max_rigid_canvas_px
+        self.rigid_denoise_weight = rigid_denoise_weight
+        self.renormalize_after_denoise = renormalize_after_denoise
 
         if feature_detector_cls is not None:
             if isinstance(feature_detector_cls, type):
@@ -2931,8 +2946,16 @@ class Valis(object):
                 denoise_mask = slide_obj.rigid_reg_mask
 
             denoise_mask = self.crop_rigid_reg_mask(slide_obj=slide_obj, mask=denoise_mask)
-            denoised = preprocessing.denoise_img(slide_obj.processed_img, mask=denoise_mask)
+            denoised = preprocessing.denoise_img(slide_obj.processed_img, mask=denoise_mask, weight=self.rigid_denoise_weight)
             warp_tools.save_img(slide_obj.processed_img_f, denoised)
+
+        if self.renormalize_after_denoise:
+            # Only the rigid step uses the denoised images, which it reads from file. normalize_images
+            # also puts them in processed_img, so set that back to the image without denoising
+            processed_imgs = {name: slide_obj.processed_img for name, slide_obj in self.slide_dict.items()}
+            self.normalize_images()
+            for name, slide_obj in self.slide_dict.items():
+                slide_obj.processed_img = processed_imgs[name]
 
     def normalize_images(self, all_histogram=None, all_img_stats=None):
         """Normalize intensity values in images
