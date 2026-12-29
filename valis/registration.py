@@ -2550,8 +2550,13 @@ class Valis(object):
                 try:
                     slide_reader = slide_reader_cls(src_f=slide_f, **slide_reader_kwargs)
                 except Exception as e:
-                    msg = f"Attempting to read {slide_f} created the following error:\n{e}"
+                    msg = f"{slide_reader_cls} did not open {slide_f}. Attempting to read it created the following error:\n{e}"
                     raise RuntimeError(msg) from e
+
+            if hasattr(slide_reader, "metadata") and slide_reader.metadata is None:
+                # Some readers, e.g. BioFormatsSlideReader, catch their own error
+                msg = f"{type(slide_reader)} did not open {slide_f}. It may have printed the error as a warning"
+                raise RuntimeError(msg)
 
             named_reader_dict[slide_name] = slide_reader
 

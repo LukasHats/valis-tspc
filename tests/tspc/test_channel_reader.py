@@ -93,6 +93,27 @@ def test_metadata(slide_f, full):
     assert (pixels.physical_size_x, pixels.physical_size_y) == (0.5, 0.5)
 
 
+@pytest.mark.parametrize(("dtype", "ome_type", "vips_format"), [
+    (np.uint8, "uint8", "uchar"), (np.int16, "int16", "short"), (np.float32, "float", "float")], ids=["uint8", "int16", "float"])
+def test_other_data_type_and_pixel_size(tmp_path, dtype, ome_type, vips_format):
+    planes = (_planes() / 256).astype(dtype)  # at most 156. As float not whole numbers
+    xml = synthetic.ome_xml(SHAPE_RC, NAMES, um_xy=(0.25, 0.75), dtype=ome_type)
+    f = str(synthetic.write_pages(tmp_path / "slide.ome.tif", planes, xml, N_LEVELS))
+    normal, reader = slide_io.VipsSlideReader(f), SingleChannelReader(f, channel="DAPI")
+    for level in range(N_LEVELS):
+        stored = synthetic.pyramid_level(planes[DAPI], level)
+        for img in (normal.slide2image(level)[..., DAPI], reader.slide2image(level), reader.slide2vips(level).numpy()):
+            assert img.dtype == dtype
+            assert np.array_equal(img, stored), level
+    assert reader.slide2vips(0).format == normal.slide2vips(0).format == vips_format
+    meta = reader.metadata
+    assert meta.pixel_physical_size_xyu == normal.metadata.pixel_physical_size_xyu == (0.25, 0.75, "µm")
+    assert meta.bf_datatype == normal.metadata.bf_datatype == ome_type
+    assert meta.bf_pixel_type == normal.metadata.bf_pixel_type
+    pixels = slide_io.get_ome_obj(meta.original_xml).images[0].pixels
+    assert (pixels.physical_size_x, pixels.physical_size_y, pixels.type.value) == (0.25, 0.75, ome_type)
+
+
 def test_reads_only_the_pages_of_the_channel(slide_f, monkeypatch):
     reader = SingleChannelReader(slide_f, channel="DAPI")
     opened, new_from_file = [], pyvips.Image.new_from_file
@@ -226,6 +247,42 @@ def test_pages_in_another_order(tmp_path, channel):
 ], ids=["reversed", "one channel missing", "one page twice", "one channel twice", "only the first", "shifted", "rotated"])
 def test_other_page_orders(tmp_path, planes):
     _assert_refused(_write(tmp_path, planes=planes), "page i = channel i", NAMES, channel="DAPI")
+
+
+OWN, OTHER = (f"urn:uuid:{i * 8}-0000-4000-8000-{'ab' * 6}" for i in "12")
+
+
+def test_channel_in_another_file(tmp_path):
+    """Two files with as many pages as channels each. The OME-XML of the first puts DAPI on page 2 of the second."""
+    files = [(OWN, "slide.ome.tif"), (OWN, "slide.ome.tif"), (OTHER, "other.ome.tif"), (OWN, "slide.ome.tif")]
+    planes = synthetic.tiff_data(range(4), files)
+    f = _write(tmp_path, planes=planes, uuid=OWN)
+    other_planes = _planes()[::-1]
+    synthetic.write_pages(tmp_path / "other.ome.tif", other_planes,
+                          synthetic.ome_xml(SHAPE_RC, NAMES, planes=planes, uuid=OTHER), N_LEVELS)
+    assert np.array_equal(slide_io.BioFormatsSlideReader(f).slide2image(0)[..., DAPI], other_planes[DAPI])
+    for channel in ("DAPI", "CD3"):  # the file is refused, also for a channel that it holds
+        _assert_refused(f, f"page in another file.*{OTHER}.*other.ome.tif", NAMES, channel=channel)
+
+
+@pytest.mark.parametrize(("own", "given"), [
+    (OWN, [None, None, OTHER, None]),
+    (OWN, [OTHER] * 4),
+    (None, [OTHER] * 4),
+    (None, [OWN, OWN, OTHER, OWN]),
+], ids=["one channel", "all channels", "all channels, file without a UUID", "two files, file without a UUID"])
+def test_uuid_that_is_not_the_one_of_the_file(tmp_path, own, given):
+    files = [None if u is None else (u, "slide.ome.tif") for u in given]  # the name alone does not make it the same file
+    _assert_refused(_write(tmp_path, planes=synthetic.tiff_data(range(4), files), uuid=own), "page in another file", NAMES,
+                    channel="DAPI")
+
+
+@pytest.mark.parametrize("own", [OWN, OWN.replace("ab", "AB")], ids=["same", "upper case"])
+@pytest.mark.parametrize("name", ["slide.ome.tif", "renamed.ome.tif"])
+def test_file_that_names_itself(tmp_path, own, name):
+    """As Bio-Formats writes it. The name in the OME-XML stays the same if the file is renamed."""
+    f = _write(tmp_path, planes=synthetic.tiff_data(range(4), [(OWN, "slide.ome.tif")] * 4), uuid=own, name=name)
+    assert np.array_equal(SingleChannelReader(f, channel="DAPI").slide2image(0), _planes()[DAPI])
 
 
 @pytest.mark.parametrize(("names", "n_pages", "xml"), [

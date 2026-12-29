@@ -48,24 +48,27 @@ def write_deformed_pair(dst: Path, d, um_px=(1.0, 1.0)) -> tuple[Path, Path]:
     return tuple(write_deformed(dst, {"ref": (None, um_px[0]), "moving": (d, um_px[1])}))
 
 
-def tiff_data(pages):
-    """OME-XML that puts channel i on page pages[i] of the file."""
-    return "".join(f'<TiffData IFD="{page}" FirstC="{c}" PlaneCount="1"/>' for c, page in enumerate(pages))
+def tiff_data(pages, files=None):
+    """OME-XML that puts channel i on page pages[i]. files: per channel (UUID, name) of the file with this page, or None."""
+    files = [None] * len(pages) if files is None else files
+    uuids = ["" if f is None else f'<UUID FileName="{f[1]}">{f[0]}</UUID>' for f in files]
+    return "".join(f'<TiffData IFD="{page}" FirstC="{c}" PlaneCount="1">{uuid}</TiffData>'
+                   for c, (page, uuid) in enumerate(zip(pages, uuids)))
 
 
-def ome_xml(shape_rc, names, planes=None, size_z=1, size_t=1, um=0.5, dtype="uint16", n_images=1) -> str:
+def ome_xml(shape_rc, names, planes=None, size_z=1, size_t=1, um_xy=(0.5, 0.5), dtype="uint16", n_images=1, uuid=None) -> str:
     """names: one per channel, None for a channel without a name. planes: the elements that say which page holds which
-    channel, by default one TiffData per channel, page i = channel i."""
+    channel, by default one TiffData per channel, page i = channel i. uuid: that of the file."""
     rows, cols = shape_rc
     planes = tiff_data(range(len(names))) if planes is None else planes
     channels = "".join(f'<Channel ID="Channel:0:{i}" SamplesPerPixel="1"' + (f' Name="{n}"' if n is not None else "") + "/>"
                        for i, n in enumerate(names))
     images = "".join(
         f'<Image ID="Image:{i}"><Pixels ID="Pixels:{i}" DimensionOrder="XYZCT" Type="{dtype}" SizeX="{cols}" SizeY="{rows}" '
-        f'SizeZ="{size_z}" SizeC="{len(names)}" SizeT="{size_t}" PhysicalSizeX="{um}" PhysicalSizeXUnit="µm" '
-        f'PhysicalSizeY="{um}" PhysicalSizeYUnit="µm">{channels}{planes}</Pixels></Image>' for i in range(n_images))
-    return ('<?xml version="1.0" encoding="UTF-8"?><OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06">'
-            f"{images}</OME>")
+        f'SizeZ="{size_z}" SizeC="{len(names)}" SizeT="{size_t}" PhysicalSizeX="{um_xy[0]}" PhysicalSizeXUnit="µm" '
+        f'PhysicalSizeY="{um_xy[1]}" PhysicalSizeYUnit="µm">{channels}{planes}</Pixels></Image>' for i in range(n_images))
+    return ('<?xml version="1.0" encoding="UTF-8"?><OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06"'
+            + (f' UUID="{uuid}"' if uuid is not None else "") + f">{images}</OME>")
 
 
 def pyramid_level(img, level):

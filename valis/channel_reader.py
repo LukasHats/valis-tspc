@@ -35,7 +35,9 @@ class SingleChannelReader(slide_io.VipsSlideReader):
     The file must be an OME-TIFF that holds one image, with one z plane, one time point and
     one grey page per channel, in channel order: page i = channel i. This is checked against the
     `TiffData` elements of the OME-XML. If there are none, the OME-XML does not say which page
-    holds which channel, and the pages are taken to be in channel order. Other files are refused.
+    holds which channel, and the pages are taken to be in channel order. Other files are refused,
+    also if a `TiffData` element has a UUID that is not the one of the file, given in the `OME`
+    element: that page is in another file, or the file does not say which UUID it has.
 
     A registrar that used this reader
 
@@ -138,6 +140,11 @@ class SingleChannelReader(slide_io.VipsSlideReader):
         # Pairs of channel and page. With one z plane and one time point, consecutive pages are consecutive channels
         channel_pages = set()
         for block in pixels.tiff_data_blocks:
+            # Compare UUIDs, not file names, because the names in the OME-XML are out of date once a file is renamed
+            if block.uuid is not None and (ome_obj.uuid is None or block.uuid.value.lower() != ome_obj.uuid.lower()):
+                raise self._error(f"the OME-XML gives a page in another file: {block.uuid.value} ({block.uuid.file_name}). "
+                                  f"The UUID of this file is {ome_obj.uuid}", channel_names)
+
             n_planes = block.plane_count
             if n_planes is None:
                 # Defaults of the OME schema: one page if the first is given, otherwise all pages
