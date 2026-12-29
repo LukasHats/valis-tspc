@@ -673,7 +673,7 @@ class Slide(object):
                 self.val_obj._non_rigid_bbox)
 
         else:
-            if np.any(self._bk_dxdy_np.shape[1:2] != self.val_obj._full_displacement_shape_rc):
+            if np.any(self._bk_dxdy_np.shape[1:3] != self.val_obj._full_displacement_shape_rc):
                 full_bk_dxdy = self.val_obj.pad_displacement(self._bk_dxdy_np,
                     self.val_obj._full_displacement_shape_rc,
                     self.val_obj._non_rigid_bbox)
@@ -708,7 +708,7 @@ class Slide(object):
                 self.val_obj._non_rigid_bbox)
 
         else:
-            if np.any(self._fwd_dxdy_np.shape[1:2] != self.val_obj._full_displacement_shape_rc):
+            if np.any(self._fwd_dxdy_np.shape[1:3] != self.val_obj._full_displacement_shape_rc):
                 full_fwd_dxdy = self.val_obj.pad_displacement(self._fwd_dxdy_np,
                     self.val_obj._full_displacement_shape_rc,
                     self.val_obj._non_rigid_bbox)

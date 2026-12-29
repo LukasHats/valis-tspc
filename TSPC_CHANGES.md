@@ -28,6 +28,9 @@ Cherry-picked with `git cherry-pick -x`, authors and messages unchanged. "Fix n"
 
 ## Our own
 
+A commit cannot contain its own hash, so later commits are named by their subject.
+
 | Commit | What and why |
 |---|---|
 | `f551919` | Version `1.2.0+tspc.1`: VALIS 1.2.0 plus selected fixes, not the 1.2.1 of `josenimo/valis` |
+| `Read full-size displacement fields once` | `Slide.get_bk_dxdy` and `get_fwd_dxdy` compare rows and columns of the stored field with the full grid; they compared rows only. After `register_micro` in memory (and `register()` without rescaling with `crop_for_rigid_reg=True`) the full-size field was embedded a second time at the mask box offset. Tests: `tests/tspc/test_displacement_fields.py` |
