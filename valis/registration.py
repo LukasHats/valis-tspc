@@ -4524,7 +4524,7 @@ class Valis(object):
 
             og_rtre = og_d/ref_diagonal
             median_og_tre = np.median(og_rtre)
-            og_d *= slide_obj.resolution
+            og_d *= ref_slide.resolution
             median_d_og = np.median(og_d)
 
             all_og_d[i] = median_d_og
@@ -4545,7 +4545,7 @@ class Valis(object):
             rigid_d = warp_tools.calc_d(prev_warped_rigid, current_warped_rigid)
             rtre = rigid_d/ref_diagonal
             median_rigid_tre = np.median(rtre)
-            rigid_d *= slide_obj.resolution
+            rigid_d *= ref_slide.resolution
             median_d_rigid = np.median(rigid_d)
 
             all_rigid_d[i] = median_d_rigid
@@ -4567,7 +4567,7 @@ class Valis(object):
                 nrtre = nr_d/ref_diagonal
                 mean_nr_tre = np.median(nrtre)
 
-                nr_d *= slide_obj.resolution
+                nr_d *= ref_slide.resolution
                 median_d_nr = np.median(nr_d)
                 all_nr_d[i] = median_d_nr
                 all_nr_tre[i] = mean_nr_tre
