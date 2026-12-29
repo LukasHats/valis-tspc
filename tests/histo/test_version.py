@@ -4,4 +4,4 @@ import valis
 
 
 def test_version():
-    assert version("valis-wsi") == valis.__version__ == "1.2.0+tspc.3"
+    assert version("valis-wsi") == valis.__version__ == "1.2.0+tspc.4"

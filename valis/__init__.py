@@ -1,4 +1,4 @@
-__version__ = "1.2.0+tspc.3"
+__version__ = "1.2.0+tspc.4"
 
 from . import affine_optimizer
 from . import feature_detectors

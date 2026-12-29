@@ -46,7 +46,7 @@ dependencies = [
     "torch>=2.7.1",
 ]
 name = "valis-wsi"
-version = "1.2.0+tspc.3"
+version = "1.2.0+tspc.4"
 description = ""
 
 [dependency-groups]
