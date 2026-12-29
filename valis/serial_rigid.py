@@ -877,6 +877,13 @@ class SerialRigidRegistrar(object):
 
                     M = M @ T
 
+                max_canvas_px = None if valis_obj is None else valis_obj.max_rigid_canvas_px
+                canvas_h, canvas_w = [int(n) for n in warped_shape_rc]
+                if max_canvas_px is not None and canvas_h*canvas_w > max_canvas_px**2:
+                    raise RuntimeError(f"The first rigid fit warps {img_obj.name} onto a canvas of {canvas_w} x {canvas_h} px, "
+                                       f"more than `max_rigid_canvas_px` allows ({max_canvas_px} x {max_canvas_px} px). "
+                                       f"Either the fit is wrong or the limit is too low")
+
                 if matcher_obj.feature_detector.rgb and valis_obj is not None:
                     slide_obj = valis_obj.get_slide(img_obj.name)
                     bg_color = slide_obj.bg_color

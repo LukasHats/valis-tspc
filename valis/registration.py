@@ -1760,6 +1760,9 @@ class Valis(object):
     View ome.tiff, located at merged_slide_dst_f
 
     """
+    # Registrars pickled before a parameter existed get its default from here
+    max_rigid_canvas_px = None
+
     @valtils.deprecated_args(max_non_rigid_registartion_dim_px="max_non_rigid_registration_dim_px", img_type="image_type")
     def __init__(self, src_dir, dst_dir, series=None, name=None, image_type=None,
                  feature_detector_cls=None,
@@ -1790,7 +1793,8 @@ class Valis(object):
                  norm_method=DEFAULT_NORM_METHOD,
                  micro_rigid_registrar_cls=None,
                  micro_rigid_registrar_params={},
-                 qt_emitter=None):
+                 qt_emitter=None,
+                 max_rigid_canvas_px=None):
 
         """
         src_dir: str
@@ -2007,6 +2011,12 @@ class Valis(object):
         qt_emitter : PySide2.QtCore.Signal, optional
             Used to emit signals that update the GUI's progress bars
 
+        max_rigid_canvas_px : int, optional
+            Limit on the image onto which the rigid registration warps a moving image,
+            using a first fit, before it detects features again. A wrong first fit can
+            make this image too large for the memory. The registration fails if height x width
+            is more than `max_rigid_canvas_px` squared. If `None`, there is no limit.
+
         """
 
         # Get name, based on src directory
@@ -2105,6 +2115,7 @@ class Valis(object):
         self.micro_rigid_registrar_cls = micro_rigid_registrar_cls
         self.micro_rigid_registrar_params = micro_rigid_registrar_params
         self.denoise_rigid = denoise_rigid
+        self.max_rigid_canvas_px = max_rigid_canvas_px
 
         if feature_detector_cls is not None:
             if isinstance(feature_detector_cls, type):
