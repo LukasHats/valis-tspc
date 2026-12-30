@@ -1,0 +1,7 @@
+# What pip builds the wheels of VALIS and pyvips with, in a separate environment that it then deletes.
+# cffi, pycparser and setuptools are also installed in the image, by the other files.
+pdm-backend==2.5.0
+setuptools==84.0.0
+cffi==2.1.1
+pycparser==3.11
+pkgconfig==1.6.0

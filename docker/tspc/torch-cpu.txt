@@ -1,0 +1,4 @@
+# TORCH=cpu: the versions of our validated environment, wheels without CUDA
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1+cpu
+torchvision==0.29.2+cpu
