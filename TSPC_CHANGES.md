@@ -1,8 +1,8 @@
 # Changes against upstream VALIS
 
 The changes on the branch `fixes` against upstream VALIS 1.2.0 (`MathOnco/valis`, commit `325828c`): all borrowed
-commits, and our own commits that change VALIS code or its version, oldest first. Our commits that only change this file
-or our own tests (`tests/tspc/`) are not listed.
+commits, and our own commits that change VALIS code, its version or the container image, oldest first. Our commits that only
+change this file or our own tests (`tests/tspc/`) are not listed.
 The list keeps track of our patches when they are rebased onto a new VALIS release.
 
 ## Borrowed from `josenimo/valis`
@@ -29,6 +29,9 @@ Cherry-picked with `git cherry-pick -x`, authors and messages unchanged. "Fix n"
 | `e93bfc0` | `2c8003d` | GPU transfers that PR #239 missed (DeDoDe, brute-force rotation) |
 | `6721140` | `5a30c83` | Taken after `1.2.0+tspc.3`. The shipped list of file extensions that Bio-Formats can read is the one of Bio-Formats 8.5.0, with six more extensions |
 | `4d28fff` | `bc52abb` | Taken after `1.2.0+tspc.3`. The Java start saves this list only if it differs from the file; it rewrote the file on every start. On a read-only install with an equal list, the warning of `2e882a1` no longer appears. More tests: `tests/tspc/test_bf_formats.py` |
+| `bcd18d4` | `d51d758` | Taken after `1.2.0+tspc.4`. Container image, in `docker/histo/`: one Dockerfile for CPU and CUDA, Bio-Formats and weights inside, a check that runs offline |
+| `a39c719` | `65196c6` | Taken after `1.2.0+tspc.4`. The image records its versions; the check fails if the Bio-Formats list could not be saved |
+| `7406c33` | `436c6a9` | Taken after `1.2.0+tspc.4`. `ps` in the image: Nextflow runs it in every task |
 
 ## Our own
 
@@ -49,3 +52,7 @@ A commit cannot contain its own hash, so later commits are named by their subjec
 | `Review of 1.2.0+tspc.3: readers that hide their error, channels in other files, more tests` | Adds to the two entries above on the reader and on slides that can't be opened, which describe the result: a reader without metadata counts as one that did not open the file, the error names the reader class, and `SingleChannelReader` checks the UUIDs. The version stays the same. Tests: `tests/tspc/test_reader_errors.py`, `tests/tspc/test_channel_reader.py` |
 | `Reader texts: say what is known about the UUIDs` | Texts only: the error and the docstring of `SingleChannelReader` tell a file that states no UUID of its own from one whose UUID differs from that of a `TiffData` entry; the error claimed a page in another file for both. The same files are refused. Tests: `tests/tspc/test_channel_reader.py` |
 | `Version 1.2.0+tspc.4` | The version that ships the format list of Bio-Formats 8.5.0 and saves the list only if it changed |
+| `Move histo's image recipe to docker/tspc` | `docker/histo/` becomes `docker/tspc/`, unchanged |
+| `Image recipe for this fork` | The versions of our validated environment (Python 3.10) instead of those of `josenimo/valis`, all pinned; only linux/amd64; Bio-Formats from its GitHub release; weights with checksums; the commit is recorded; CUDA 13.2 instead of 13.0, because torchvision 0.29.2 has no wheel for 13.0; no pytest in the image; no entrypoint. Users who are not root can import VALIS, as after `f654e1c` of that fork, which we did not take because it also changes files that we do not have |
+| `Check the image against the pinned versions` | `check_image.py` also compares the packages, the jar, the weights and the installed files of VALIS with their pins or hashes, opens a slide with OpenSlide, loads the weights, compares the format list of the running Bio-Formats with ours, registers with `denoise_rigid` and the default non-rigid step, and fails on every message on the error stream (but progress bars and one line of torch), on lines with words like "failed" on the normal output, and on everything written below `/opt` or downloaded for Java |
+| `README of the image` | `docker/tspc/README.md` |
