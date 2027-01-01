@@ -1,0 +1,112 @@
+# Builds the two images of docker/tspc/ and checks them. Publishes them only if "publish" is ticked and the check of both passed.
+# Only starts by hand: Actions > Container > Run workflow.
+name: Container
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the fork with "-" instead of "+", with or without -rc1. The tags are <version>-cpu and <version>-cuda
+        type: string
+        required: true
+        default: 1.2.0-tspc.4-rc1
+      publish:
+        description: Publish both images on ghcr.io, if all checks pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: container  # one run at a time, so that no other run can publish the same tag after we looked
+
+defaults:
+  run:
+    shell: bash  # with pipefail
+
+env:
+  IMAGE: ghcr.io/lukashats/valis-tspc
+  VERSION: ${{ inputs.version }}
+  PUBLISH: ${{ inputs.publish }}
+
+jobs:
+  # One job for both images: so what is published is exactly what was checked, without handing gigabytes from one machine to another.
+  images:
+    # Not ubuntu-latest: Docker 29 there stores images in another way (containerd). Tested is the classic way, which 24.04 has
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the version
+        run: |
+          fork=$(grep '^version = ' pyproject.toml | cut -d '"' -f 2)
+          base=${fork/+/-}
+          if [[ ! "$VERSION" =~ ^"$base"(-rc[0-9]+)?$ ]]; then
+            echo "::error::The fork has the version $fork, so the version has to be $base or look like $base-rc1"
+            exit 1
+          fi
+
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+
+      # Without "publish" it only reports. Any other answer than the registry's own "there is no such tag" counts as a reason to stop,
+      # also "no such manifest": Docker prints that by itself, for some refused requests too.
+      - name: Look for the two tags
+        run: |
+          for variant in cuda cpu; do
+            tag="$IMAGE:$VERSION-$variant"
+            if answer=$(docker manifest inspect "$tag" 2>&1); then
+              answer="exists already, and is never overwritten"
+            elif grep -qiE "manifest unknown|name unknown" <<< "$answer"; then
+              echo "$tag is free"
+              continue
+            fi
+            echo "$tag: $answer"
+            if [ "$PUBLISH" = true ]; then
+              echo "::error::Nothing was built or published, see the line above"
+              exit 1
+            fi
+          done
+
+      # GitHub guarantees 14 GB, and the two images together need almost that
+      - name: Make space on the disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android
+          df -h /
+
+      # The commands of docker/tspc/README.md
+      - name: Build and check both images
+        run: |
+          for pair in "cuda cu126" "cpu cpu"; do
+            read -r variant torch <<< "$pair"
+            git archive "$GITHUB_SHA" pyproject.toml LICENSE.txt valis docker/tspc |
+              docker buildx build --platform linux/amd64 --provenance=false --load -t "$IMAGE:$VERSION-$variant" \
+                --build-arg TORCH="$torch" --build-arg VALIS_COMMIT="$GITHUB_SHA" \
+                --label org.opencontainers.image.version="$VERSION" -f docker/tspc/Dockerfile -
+            df -h /
+            docker run --rm --platform linux/amd64 --network none --read-only --tmpfs /tmp -e HOME=/tmp --user 12345:12345 \
+              "$IMAGE:$VERSION-$variant" python /opt/valis-image/check_image.py
+          done
+
+      - name: Report sizes and disk space
+        run: |
+          {
+            echo '```'
+            docker image ls "$IMAGE"
+            df -h /
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Runs only if every step before it passed
+      - name: Publish both images
+        if: inputs.publish
+        run: |
+          for variant in cuda cpu; do
+            docker push "$IMAGE:$VERSION-$variant"
+            docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION-$variant" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

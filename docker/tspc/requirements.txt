@@ -1,4 +1,4 @@
-# The Python packages that VALIS needs, in the versions of our validated environment. torch: torch-cpu.txt, torch-cu132.txt.
+# The Python packages that VALIS needs, in the versions of our validated environment. torch: torch-cpu.txt, torch-cu126.txt.
 # VALIS does not declare pywavelets, but needs it for denoise_rigid (through scikit-image).
 aicspylibczi==3.3.1
 annotated-types==0.8.0

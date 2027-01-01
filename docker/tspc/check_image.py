@@ -158,7 +158,11 @@ def checks():
     from valis import non_rigid_registrars, registration, slide_io     # loads DISK and LightGlue
 
     assert valis.__version__ == version("valis-wsi") and Path(valis.__file__).parent == folder
-    print("Python", sys.version.split()[0], "| CUDA available", torch.cuda.is_available())
+    # torch.txt has e.g. torch==2.14.1+cu126 or torch==2.14.1+cpu
+    variant = re.search(r"^torch==.*\+(\w+)$", (IMAGE / "torch.txt").read_text(), re.MULTILINE)[1]
+    cuda = None if variant == "cpu" else f"{variant[2:-1]}.{variant[-1]}"
+    print("Python", sys.version.split()[0], "| CUDA of torch", torch.version.cuda, "| CUDA available", torch.cuda.is_available())
+    assert torch.version.cuda == cuda, f"torch was built for CUDA {torch.version.cuda}, the image is for {cuda}"
     non_rigid_registrars.RAFTWarper()                                  # loads RAFT
     with tempfile.TemporaryDirectory() as tmp:
         check_openslide(slide_io, Path(tmp))

@@ -6,7 +6,7 @@ FROM --platform=linux/amd64 mambaorg/micromamba:2.10.0@sha256:e1476182cd40eb1f7c
 USER root
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
-# cpu or cu132: which torch-<TORCH>.txt is installed.
+# cpu or cu126: which torch-<TORCH>.txt is installed.
 ARG TORCH=cpu
 
 # Apptainer and Nextflow skip entrypoints, so nothing activates the conda environment: PATH does it.
@@ -66,15 +66,16 @@ RUN --mount=type=tmpfs,target=/root/.cache [[ "${VALIS_COMMIT:-}" =~ ^[0-9a-f]{4
     echo "$VALIS_COMMIT" > /opt/valis-image/commit.txt \
     && chmod -R go-w /opt/valis-image
 
-# The empty labels would otherwise describe the base image.
+# The empty labels would otherwise describe the base image. The version comes with the build command (README.md).
+# licenses: VALIS, then the main other ones of both variants; the list is in README.md.
 LABEL org.opencontainers.image.title=valis-tspc \
-      org.opencontainers.image.description="VALIS fork with its dependencies, for offline use" \
+      org.opencontainers.image.description="VALIS fork with its dependencies, for offline use. The CUDA variant also holds libraries under NVIDIA's own licence" \
       org.opencontainers.image.revision=$VALIS_COMMIT \
       org.opencontainers.image.version="" \
       org.opencontainers.image.created="" \
-      org.opencontainers.image.source="" \
+      org.opencontainers.image.source=https://github.com/LukasHats/valis-tspc \
       org.opencontainers.image.url="" \
-      org.opencontainers.image.licenses=""
+      org.opencontainers.image.licenses="MIT AND Apache-2.0 AND BSD-3-Clause AND LGPL-2.1-or-later AND GPL-2.0-or-later AND GPL-3.0-or-later AND AGPL-3.0-only"
 
 # No entrypoint: the image runs the command that it is given.
 ENTRYPOINT []
